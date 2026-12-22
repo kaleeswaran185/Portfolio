@@ -33,10 +33,14 @@ export async function apiRequest(path, { method = 'GET', body, timeoutMs = 15000
     const data = contentType.includes('application/json') ? await response.json() : null;
 
     if (!response.ok) {
-      throw new ApiError(
-        data?.message || 'Failed to send message. Please try again.',
-        { status: response.status, data }
-      );
+      const fallbackMessage =
+        response.status === 404
+          ? 'Contact API endpoint not found (404). Please configure the backend or Vercel SMTP environment variables.'
+          : `Request failed (HTTP ${response.status}). Please try again.`;
+      throw new ApiError(data?.message || fallbackMessage, {
+        status: response.status,
+        data,
+      });
     }
 
     return data;

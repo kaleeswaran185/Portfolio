@@ -35,6 +35,20 @@ npm run dev
 
 ## Production Deployment
 
+### Option A — All-in-One on Vercel (Recommended for Immediate Contact Delivery)
+The root `api/contact.js` and `api/health.js` files deploy as Vercel Serverless Functions automatically.
+1. In **Vercel → Project → Settings → Environment Variables**, add:
+   - `SMTP_HOST=smtp.gmail.com`
+   - `SMTP_PORT=465`
+   - `SMTP_SECURE=true`
+   - `SMTP_USER=<your-gmail-address>`
+   - `SMTP_PASS=<your-16-char-gmail-app-password>`
+   - `CONTACT_SENDER_EMAIL=<your-gmail-address>`
+   - `CONTACT_RECEIVER_EMAIL=Kaleeswaran.m185@gmail.com`
+   - *(Optional)* `DATABASE_URL=<postgres-connection-string>` to also persist submissions in PostgreSQL.
+2. Redeploy on Vercel. Keep `VITE_API_BASE_URL` unset so the frontend calls `/api/contact` on the same domain.
+
+### Option B — Separate Render Backend (`backend/`) + Vercel Frontend
 1. **Database (PostgreSQL — Neon / Supabase / Render PostgreSQL):** Create a database, copy the connection string to `DATABASE_URL`, and run `npm run prisma:deploy`.
 2. **Email (Gmail SMTP):** Enable 2-Step Verification on your Google Account, generate a 16-character App Password, and set `SMTP_USER`, `SMTP_PASS`, `CONTACT_SENDER_EMAIL`, and `CONTACT_RECEIVER_EMAIL`.
 3. **Backend (Render):** Deploy `backend/` using `render.yaml` (`npm install && npm run prisma:generate && npm run prisma:deploy` / `npm start`, health check `/api/health`) and configure all environment variables including `CORS_ORIGINS=https://your-vercel-domain.vercel.app`.
