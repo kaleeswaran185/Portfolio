@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Phone, MapPin, Send, CheckCircle2 } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle2, Clock3, RotateCcw } from 'lucide-react';
+import { apiRequest } from '../config/api';
+import { GithubIcon, LinkedinIcon } from './BrandIcons';
 
-const LinkedinIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.55V9h3.57v11.45z" />
-  </svg>
-);
+const INITIAL_FORM = {
+  name: '',
+  email: '',
+  subject: '',
+  message: '',
+  website: '',
+};
 
-const GithubIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.52 11.52 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
-  </svg>
-);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -23,42 +23,88 @@ const fadeUp = {
   transition: { duration: 0.9, ease },
 };
 
+function validateForm(form) {
+  const name = form.name.trim();
+  const email = form.email.trim();
+  const subject = form.subject.trim();
+  const message = form.message.trim();
+
+  if (name.length < 2 || name.length > 100) {
+    return 'Please enter your name (2 to 100 characters).';
+  }
+  if (!EMAIL_PATTERN.test(email) || email.length > 160) {
+    return 'Please enter a valid email address.';
+  }
+  if (subject.length > 150) {
+    return 'Subject must be 150 characters or fewer.';
+  }
+  if (message.length < 10 || message.length > 3000) {
+    return 'Please enter a message between 10 and 3000 characters.';
+  }
+  return null;
+}
+
 export default function Contact() {
-  const [status, setStatus] = useState('idle'); // idle | sending | sent
-  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+  // status: idle | sending | sent | pending | error
+  const [status, setStatus] = useState('idle');
+  const [feedback, setFeedback] = useState('');
+  const [form, setForm] = useState(INITIAL_FORM);
 
   const submit = async (e) => {
     e.preventDefault();
+    if (status === 'sending') return;
+
+    const validationError = validateForm(form);
+    if (validationError) {
+      setStatus('error');
+      setFeedback(validationError);
+      return;
+    }
+
     setStatus('sending');
+    setFeedback('');
+
     try {
-      const res = await fetch('https://formsubmit.co/ajax/Kaleeswaran.m185@gmail.com', {
+      const response = await apiRequest('/api/contact', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
+        body: {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          subject: form.subject.trim(),
+          message: form.message.trim(),
+          website: form.website,
         },
-        body: JSON.stringify({
-          _subject: form.subject || `Portfolio enquiry from ${form.name}`,
-          _captcha: 'false',
-          name: form.name,
-          email: form.email,
-          subject: form.subject,
-          message: form.message,
-        }),
       });
-      if (!res.ok) throw new Error('submit failed');
-      setStatus('sent');
-    } catch {
-      const subject = encodeURIComponent(form.subject || `Portfolio enquiry from ${form.name}`);
-      const body = encodeURIComponent(
-        `Name: ${form.name}\nEmail: ${form.email}\n\n${form.message}`
-      );
-      window.location.href = `mailto:Kaleeswaran.m185@gmail.com?subject=${subject}&body=${body}`;
-      setStatus('sent');
+
+      if (response?.deliveryStatus === 'sent') {
+        setStatus('sent');
+        setFeedback(response.message || 'Email notification sent successfully.');
+      } else {
+        setStatus('pending');
+        setFeedback(
+          response?.message || 'Message received, but email notification is pending.'
+        );
+      }
+      setForm(INITIAL_FORM);
+    } catch (error) {
+      setStatus('error');
+      setFeedback(error?.message || 'Failed to send message. Please try again.');
     }
   };
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const resetForm = () => {
+    setForm(INITIAL_FORM);
+    setStatus('idle');
+    setFeedback('');
+  };
+
+  const set = (k) => (e) => {
+    if (status === 'error') {
+      setStatus('idle');
+      setFeedback('');
+    }
+    setForm((prev) => ({ ...prev, [k]: e.target.value }));
+  };
 
   return (
     <section className="section" id="contact">
@@ -112,7 +158,7 @@ export default function Contact() {
             </a>
             <a
               className="social-btn"
-              href="https://github.com/kaleeswaran185/kaleeswaran185"
+              href="https://github.com/kaleeswaran185"
               target="_blank"
               rel="noreferrer"
               aria-label="GitHub"
@@ -129,36 +175,114 @@ export default function Contact() {
           viewport={{ once: true, margin: '-60px' }}
           transition={{ duration: 0.9, ease }}
         >
-          {status === 'sent' ? (
-            <div className="form-success">
-              <div className="fs-icon"><CheckCircle2 size={30} /></div>
-              <h3 style={{ fontFamily: 'var(--font-display)', marginBottom: 10 }}>Message sent</h3>
-              <p style={{ color: 'var(--gray)', fontSize: '0.9rem' }}>
-                Thank you — your message has been delivered to my inbox.
-                I'll get back to you soon.
+          {status === 'sent' || status === 'pending' ? (
+            <div className="form-success" role="status" aria-live="polite">
+              <div className={`fs-icon ${status === 'pending' ? 'pending' : ''}`}>
+                {status === 'sent' ? <CheckCircle2 size={30} /> : <Clock3 size={30} />}
+              </div>
+              <h3 style={{ fontFamily: 'var(--font-display)', marginBottom: 10 }}>
+                {status === 'sent'
+                  ? 'Email notification sent successfully'
+                  : 'Message received'}
+              </h3>
+              <p style={{ color: 'var(--gray)', fontSize: '0.92rem', lineHeight: 1.6 }}>
+                {feedback}
               </p>
+              <button
+                type="button"
+                className="ghost-btn form-reset-btn"
+                onClick={resetForm}
+              >
+                <RotateCcw size={15} /> Send Another Message
+              </button>
             </div>
           ) : (
-            <form onSubmit={submit}>
+            <form onSubmit={submit} noValidate>
+              <div className="hp-field" aria-hidden="true">
+                <label htmlFor="cf-website">Website</label>
+                <input
+                  id="cf-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={form.website}
+                  onChange={set('website')}
+                />
+              </div>
+
+              {status === 'error' && feedback && (
+                <div className="form-feedback error" role="alert" aria-live="assertive">
+                  {feedback}
+                </div>
+              )}
+
               <div className="form-row">
                 <div className="form-field">
                   <label htmlFor="cf-name">Name</label>
-                  <input id="cf-name" type="text" required value={form.name} onChange={set('name')} placeholder="Your name" />
+                  <input
+                    id="cf-name"
+                    name="name"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    autoComplete="name"
+                    value={form.name}
+                    onChange={set('name')}
+                    placeholder="Your name"
+                    disabled={status === 'sending'}
+                  />
                 </div>
                 <div className="form-field">
                   <label htmlFor="cf-email">Email</label>
-                  <input id="cf-email" type="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" />
+                  <input
+                    id="cf-email"
+                    name="email"
+                    type="email"
+                    required
+                    maxLength={160}
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={set('email')}
+                    placeholder="you@example.com"
+                    disabled={status === 'sending'}
+                  />
                 </div>
               </div>
               <div className="form-field">
                 <label htmlFor="cf-subject">Subject</label>
-                <input id="cf-subject" type="text" value={form.subject} onChange={set('subject')} placeholder="What's this about?" />
+                <input
+                  id="cf-subject"
+                  name="subject"
+                  type="text"
+                  maxLength={150}
+                  value={form.subject}
+                  onChange={set('subject')}
+                  placeholder="What's this about?"
+                  disabled={status === 'sending'}
+                />
               </div>
               <div className="form-field">
                 <label htmlFor="cf-message">Message</label>
-                <textarea id="cf-message" required value={form.message} onChange={set('message')} placeholder="Tell me about your project or idea…" />
+                <textarea
+                  id="cf-message"
+                  name="message"
+                  required
+                  minLength={10}
+                  maxLength={3000}
+                  value={form.message}
+                  onChange={set('message')}
+                  placeholder="Tell me about your project or idea…"
+                  disabled={status === 'sending'}
+                />
               </div>
-              <button type="submit" className="gold-btn form-submit" disabled={status === 'sending'}>
+              <button
+                type="submit"
+                className="gold-btn form-submit"
+                disabled={status === 'sending'}
+                aria-busy={status === 'sending'}
+              >
                 {status === 'sending' ? 'Sending…' : 'Send Message'} <Send size={16} />
               </button>
             </form>

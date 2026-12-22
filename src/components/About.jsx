@@ -48,7 +48,7 @@ export default function About() {
             viewport={{ once: true, margin: '-80px' }}
             transition={{ duration: 0.9, delay: 0.1, ease }}
           >
-            Hello! I'm Kaleeswaran — a designer and engineer with a B.Tech in
+            Hello! I'm Kaleeswaran — a designer and engineer pursuing a B.Tech in
             Artificial Intelligence and Data Science, working across UI/UX design,
             frontend development, and machine learning.
           </motion.p>

@@ -1,16 +1,41 @@
-# React + Vite
+# Kaleeswaran M — Portfolio Website (Full-Stack)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Personal portfolio built with **React + Vite** (frontend) and **Node.js + Express + PostgreSQL (Prisma ORM) + Nodemailer** (backend).
 
-Currently, two official plugins are available:
+## Project Structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `src/` — React 19 + Framer Motion frontend (`Hero`, `About`, `Projects`, `Contact`, `Footer`)
+- `public/` — Custom `KM` gold SVG favicon, Open Graph image, and `Kaleeswaran_M_Resume.pdf`
+- `backend/` — Express REST API with PostgreSQL + Prisma ORM persistence, Nodemailer SMTP delivery, bounded email retries, rate limiting, and JWT admin auth
+- `vercel.json` — Vercel frontend deployment and security headers
+- `render.yaml` — Render backend deployment blueprint
 
-## React Compiler
+## Local Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 1. Backend (`backend/`)
+```bash
+cd backend
+cp .env.example .env
+# Edit .env with PostgreSQL DATABASE_URL, Gmail SMTP App Password, JWT_SECRET, and ADMIN_PASSWORD
+npm install
+npm run prisma:generate
+npm run prisma:migrate
+npm test
+npm start
+```
 
-## Expanding the Oxlint configuration
+### 2. Frontend (root)
+```bash
+cp .env.example .env
+npm install
+npm run lint
+npm run build
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Production Deployment
+
+1. **Database (PostgreSQL — Neon / Supabase / Render PostgreSQL):** Create a database, copy the connection string to `DATABASE_URL`, and run `npm run prisma:deploy`.
+2. **Email (Gmail SMTP):** Enable 2-Step Verification on your Google Account, generate a 16-character App Password, and set `SMTP_USER`, `SMTP_PASS`, `CONTACT_SENDER_EMAIL`, and `CONTACT_RECEIVER_EMAIL`.
+3. **Backend (Render):** Deploy `backend/` using `render.yaml` (`npm install && npm run prisma:generate && npm run prisma:deploy` / `npm start`, health check `/api/health`) and configure all environment variables including `CORS_ORIGINS=https://your-vercel-domain.vercel.app`.
+4. **Frontend (Vercel):** Deploy the root directory (`npm run build`, output `dist`) with `VITE_API_BASE_URL=https://your-render-backend.onrender.com`.

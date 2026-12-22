@@ -19,6 +19,9 @@ export const projects = [
       'Focused on usability and modern streaming UI patterns.',
     ],
     tools: ['Figma', 'UI/UX Design', 'Prototyping'],
+    githubUrl: null,
+    demoUrl: null,
+    figmaUrl: null,
     color: '#e50914',
   },
   {
@@ -39,6 +42,9 @@ export const projects = [
       'Created wireframes and final UI screens using Figma.',
     ],
     tools: ['Figma', 'Wireframing', 'UI Design', 'User Flow'],
+    githubUrl: null,
+    demoUrl: null,
+    figmaUrl: null,
     color: '#3e7c4f',
   },
   {
@@ -58,6 +64,9 @@ export const projects = [
       'Simplified customer review displays to minimize information overload.',
     ],
     tools: ['Figma', 'UI/UX Design', 'Wireframing', 'Website Analysis'],
+    githubUrl: null,
+    demoUrl: null,
+    figmaUrl: null,
     color: '#4f7fd9',
   },
   {
@@ -69,8 +78,15 @@ export const projects = [
     visual: 'rag',
     description:
       'Developed a React-based frontend for an offline question-answering application that uses medical textbook PDFs and document-grounded responses.',
-    contributions: [],
-    tools: ['React', 'FastAPI', 'HTML', 'CSS'],
+    contributions: [
+      'Built an offline medical Q&A pipeline over textbook PDFs with OCR, BGE embeddings, FAISS, hybrid search, and reranking.',
+      'Integrated a local Ollama LLM with chapter and page citations.',
+      'Connected the FastAPI backend to a React interface for grounded responses.',
+    ],
+    tools: ['React', 'FastAPI', 'FAISS', 'Ollama', 'HTML', 'CSS'],
+    githubUrl: 'https://github.com/kaleeswaran185/offline-medical-rag-chatbot',
+    demoUrl: null,
+    figmaUrl: null,
     color: '#4f7fd9',
   },
   {
@@ -82,8 +98,15 @@ export const projects = [
     visual: 'fraud',
     description:
       'Built a React dashboard to display fraud risk scores, risk decisions, and contributing factors using model explainability.',
-    contributions: [],
+    contributions: [
+      'Trained an XGBoost fraud risk scoring model on 1,000,000+ transactions with class-imbalance handling and threshold optimization.',
+      'Added SHAP explainability and 0–100 risk scores mapped to approve, monitor, manual review, and block decisions.',
+      'Served real-time risk insights through a FastAPI backend and React dashboard.',
+    ],
     tools: ['React', 'FastAPI', 'XGBoost', 'SHAP'],
+    githubUrl: 'https://github.com/kaleeswaran185/Fraud-detection-and-Risk-intelligence',
+    demoUrl: null,
+    figmaUrl: null,
     color: '#c9a84c',
   },
   {
@@ -101,6 +124,9 @@ export const projects = [
       'Source-aware confidence calibration: 95.19% intent-gating accuracy, 87.50% source-agreement accuracy, ECE of 0.0567.',
     ],
     tools: ['RAG', 'Hybrid Retrieval', 'Claim Verification', 'Confidence Calibration', 'FAISS', 'BM25', 'RRF', 'Grok API', 'Google Patents API'],
+    githubUrl: 'https://github.com/kaleeswaran185/AI-Research-Assistant',
+    demoUrl: null,
+    figmaUrl: null,
     color: '#7a5cff',
   },
 ];

@@ -1,13 +1,13 @@
-import { motion } from 'framer-motion';
+const CURRENT_YEAR = new Date().getFullYear();
 
 export default function Footer() {
-  const year = new Date().getFullYear();
   const links = [
     { label: 'Home', href: '#home' },
     { label: 'About', href: '#about' },
     { label: 'Projects', href: '#projects' },
     { label: 'Contact', href: '#contact' },
   ];
+
   return (
     <footer className="footer">
       <div className="footer-inner">
@@ -30,7 +30,7 @@ export default function Footer() {
             </li>
           ))}
         </ul>
-        <div className="footer-copy">© {year} Kaleeswaran M. All rights reserved.</div>
+        <div className="footer-copy">© {CURRENT_YEAR} Kaleeswaran M. All rights reserved.</div>
       </div>
     </footer>
   );

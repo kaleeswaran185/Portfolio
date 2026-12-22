@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const links = [
@@ -12,6 +12,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState('#home');
   const [open, setOpen] = useState(false);
+  const hamburgerRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -25,7 +26,7 @@ export default function Navbar() {
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
-          if (e.isIntersecting) setActive('#' + e.target.id);
+          if (e.isIntersecting) setActive(`#${e.target.id}`);
         });
       },
       { rootMargin: '-40% 0px -55% 0px' }
@@ -36,7 +37,19 @@ export default function Navbar() {
 
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    if (!open) return () => { document.body.style.overflow = ''; };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        hamburgerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   const go = (href) => {
@@ -51,22 +64,29 @@ export default function Navbar() {
           <a href="#home" className="nav-logo" onClick={(e) => { e.preventDefault(); go('#home'); }}>
             KALEESWARAN<em>.</em>
           </a>
-          <ul className="nav-links">
-            {links.map((l) => (
-              <li key={l.href}>
-                <a
-                  href={l.href}
-                  className={active === l.href ? 'active' : ''}
-                  onClick={(e) => { e.preventDefault(); go(l.href); }}
-                >
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <nav aria-label="Primary navigation">
+            <ul className="nav-links">
+              {links.map((l) => (
+                <li key={l.href}>
+                  <a
+                    href={l.href}
+                    className={active === l.href ? 'active' : ''}
+                    aria-current={active === l.href ? 'page' : undefined}
+                    onClick={(e) => { e.preventDefault(); go(l.href); }}
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <button
+            ref={hamburgerRef}
+            type="button"
             className={`nav-hamburger ${open ? 'open' : ''}`}
-            aria-label="Toggle menu"
+            aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={open}
+            aria-controls="mobile-nav"
             onClick={() => setOpen((v) => !v)}
           >
             <span /><span /><span />
@@ -77,6 +97,8 @@ export default function Navbar() {
       <AnimatePresence>
         {open && (
           <motion.nav
+            id="mobile-nav"
+            aria-label="Mobile navigation"
             className="mobile-menu"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

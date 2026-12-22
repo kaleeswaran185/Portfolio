@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
-import { useRef } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Download } from 'lucide-react';
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -105,6 +104,13 @@ export default function Hero() {
           >
             <a href="#projects" className="gold-btn">
               Explore My Work <ArrowRight size={16} />
+            </a>
+            <a
+              href="/Kaleeswaran_M_Resume.pdf"
+              download="Kaleeswaran_M_Resume.pdf"
+              className="ghost-btn"
+            >
+              Download Resume <Download size={16} />
             </a>
             <a href="#contact" className="ghost-btn">
               Let's Connect

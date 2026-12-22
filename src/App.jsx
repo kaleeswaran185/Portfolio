@@ -14,28 +14,39 @@ function Cursor() {
     const ring = document.getElementById('cursor-ring');
     if (!dot || !ring) return;
     if (window.matchMedia('(hover: none), (pointer: coarse)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    let mx = -100, my = -100, rx = -100, ry = -100;
+    let mx = -100;
+    let my = -100;
+    let rx = -100;
+    let ry = -100;
+
     const move = (e) => {
-      mx = e.clientX; my = e.clientY;
-      dot.style.left = mx + 'px';
-      dot.style.top = my + 'px';
+      mx = e.clientX;
+      my = e.clientY;
+      dot.style.left = `${mx}px`;
+      dot.style.top = `${my}px`;
     };
+
     let raf;
     const loop = () => {
       rx += (mx - rx) * 0.16;
       ry += (my - ry) * 0.16;
-      ring.style.left = rx + 'px';
-      ring.style.top = ry + 'px';
+      ring.style.left = `${rx}px`;
+      ring.style.top = `${ry}px`;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     window.addEventListener('mousemove', move, { passive: true });
 
     const over = (e) => {
-      ring.classList.toggle('cursor-hover', !!e.target.closest('a, button, input, textarea, .project-card, .skill-tag'));
+      ring.classList.toggle(
+        'cursor-hover',
+        !!e.target.closest('a, button, input, textarea, select, [role="button"], .project-card, .skill-tag')
+      );
     };
     document.addEventListener('mouseover', over);
+
     return () => {
       window.removeEventListener('mousemove', move);
       document.removeEventListener('mouseover', over);
@@ -45,19 +56,17 @@ function Cursor() {
 
   return (
     <>
-      <div id="cursor-dot" />
-      <div id="cursor-ring" />
+      <div id="cursor-dot" aria-hidden="true" />
+      <div id="cursor-ring" aria-hidden="true" />
     </>
   );
 }
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    document.body.style.overflow = loading ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [loading]);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
 
   return (
     <>
@@ -65,18 +74,14 @@ export default function App() {
       <AnimatePresence>
         {loading && <Loader key="loader" onDone={() => setLoading(false)} />}
       </AnimatePresence>
-      {!loading && (
-        <>
-          <Navbar />
-          <main>
-            <Hero />
-            <About />
-            <Projects />
-            <Contact />
-          </main>
-          <Footer />
-        </>
-      )}
+      <Navbar />
+      <main>
+        <Hero />
+        <About />
+        <Projects />
+        <Contact />
+      </main>
+      <Footer />
     </>
   );
 }
