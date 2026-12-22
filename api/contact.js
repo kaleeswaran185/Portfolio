@@ -49,35 +49,87 @@ function isRateLimited(ip) {
   return false;
 }
 
-function getSmtpConfig() {
-  const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const port = Number(process.env.SMTP_PORT || 465);
-  const secureRaw = process.env.SMTP_SECURE;
-  const secure =
-    secureRaw === undefined || secureRaw === ''
-      ? port === 465
-      : String(secureRaw).trim().toLowerCase() === 'true';
+export function getSmtpConfig() {
+  const host = (process.env.SMTP_HOST || '').trim();
+  const rawPort = (process.env.SMTP_PORT || '').trim();
+  const port = rawPort ? Number(rawPort) : NaN;
+  const secureRaw = (process.env.SMTP_SECURE || '').trim().toLowerCase();
+  const secure = secureRaw === 'true' ? true : secureRaw === 'false' ? false : port === 465;
   const user = (process.env.SMTP_USER || '').trim();
-  const pass = process.env.SMTP_PASS || '';
-  const senderEmail = (process.env.CONTACT_SENDER_EMAIL || user).trim();
-  const receiverEmail = (process.env.CONTACT_RECEIVER_EMAIL || user).trim();
+  const pass = (process.env.SMTP_PASS || '').trim();
+  const senderEmail = (process.env.CONTACT_SENDER_EMAIL || '').trim();
+  const receiverEmail = (process.env.CONTACT_RECEIVER_EMAIL || '').trim();
 
-  return { host, port, secure, user, pass, senderEmail, receiverEmail };
+  const missingVars = [];
+  const invalidVars = [];
+
+  if (!host) missingVars.push('SMTP_HOST');
+  if (!rawPort) missingVars.push('SMTP_PORT');
+  else if (!Number.isInteger(port) || port <= 0 || port > 65535) invalidVars.push('SMTP_PORT');
+  if (!user) missingVars.push('SMTP_USER');
+  if (!pass) missingVars.push('SMTP_PASS');
+  if (!senderEmail) missingVars.push('CONTACT_SENDER_EMAIL');
+  if (!receiverEmail) missingVars.push('CONTACT_RECEIVER_EMAIL');
+
+  return {
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    senderEmail,
+    receiverEmail,
+    valid: missingVars.length === 0 && invalidVars.length === 0,
+    missingVars,
+    invalidVars,
+  };
 }
 
-function classifySmtpError(error) {
+export function classifySmtpError(error) {
   const code = error?.code || '';
   const responseCode = error?.responseCode;
+  const msg = String(error?.message || '');
+
   if (code === 'EAUTH' || responseCode === 535 || responseCode === 534) {
-    return 'SMTP authentication failed. Verify SMTP_USER and Gmail App Password.';
+    return {
+      category: 'AUTH_FAILED',
+      message: 'SMTP authentication failed. Verify SMTP_USER and Gmail App Password.',
+    };
+  }
+  if (
+    code === 'EENVELOPE' ||
+    responseCode === 550 ||
+    responseCode === 551 ||
+    responseCode === 553 ||
+    /recipient|mailbox unavailable|user unknown/i.test(msg)
+  ) {
+    return {
+      category: 'INVALID_RECIPIENT',
+      message: 'SMTP rejected the recipient or sender email address.',
+    };
   }
   if (code === 'ETIMEDOUT' || code === 'ESOCKET') {
-    return 'SMTP connection timed out.';
+    return {
+      category: 'TIMEOUT',
+      message: 'SMTP connection timed out.',
+    };
+  }
+  if (/tls|ssl|certificate/i.test(msg) || code === 'ERR_TLS_CERT_ALTNAME_INVALID') {
+    return {
+      category: 'TLS_ERROR',
+      message: 'SMTP TLS handshake failed.',
+    };
   }
   if (code === 'ECONNECTION' || code === 'ECONNREFUSED' || code === 'ENOTFOUND') {
-    return 'Unable to reach SMTP server.';
+    return {
+      category: 'CONNECTION_FAILED',
+      message: 'Unable to reach SMTP server.',
+    };
   }
-  return 'Email delivery failed on the mail server.';
+  return {
+    category: 'SMTP_ERROR',
+    message: 'Email delivery failed on the mail server.',
+  };
 }
 
 async function persistContactIfConfigured({
@@ -205,7 +257,6 @@ export default async function handler(req, res) {
   }
 
   const smtp = getSmtpConfig();
-  const smtpConfigured = Boolean(smtp.host && smtp.user && smtp.pass && smtp.senderEmail && smtp.receiverEmail);
 
   const messageHash = crypto
     .createHash('sha256')
@@ -225,7 +276,7 @@ export default async function handler(req, res) {
     });
   } catch (dbErr) {
     console.error('Database write failed in /api/contact:', dbErr?.message);
-    if (!smtpConfigured) {
+    if (!smtp.valid) {
       return res.status(503).json({
         success: false,
         deliveryStatus: 'failed',
@@ -242,11 +293,16 @@ export default async function handler(req, res) {
     });
   }
 
-  if (!smtpConfigured) {
+  if (!smtp.valid) {
+    console.warn('Incomplete SMTP configuration on /api/contact', {
+      missingVariables: smtp.missingVars,
+      invalidVariables: smtp.invalidVars,
+    });
+
     if (dbRecord.dbEnabled) {
       await updateNotificationStatus(dbRecord.notificationId, {
         status: 'PENDING',
-        lastError: 'SMTP credentials are not configured.',
+        lastError: `Missing SMTP variable(s): ${smtp.missingVars.join(', ')}`.slice(0, 300),
       }).catch(() => {});
       return res.status(202).json({
         success: true,
@@ -267,6 +323,7 @@ export default async function handler(req, res) {
       host: smtp.host,
       port: smtp.port,
       secure: smtp.secure,
+      requireTLS: !smtp.secure,
       auth: {
         user: smtp.user,
         pass: smtp.pass,
@@ -314,13 +371,17 @@ export default async function handler(req, res) {
       message: 'Your message has been received and email notification was sent successfully.',
     });
   } catch (smtpErr) {
-    const safeReason = classifySmtpError(smtpErr);
-    console.error('SMTP delivery failed in /api/contact:', smtpErr?.code || 'ERROR', safeReason);
+    const classified = classifySmtpError(smtpErr);
+    console.error('SMTP delivery failed in /api/contact:', {
+      code: smtpErr?.code || 'ERROR',
+      category: classified.category,
+      reason: classified.message,
+    });
 
     if (dbRecord.dbEnabled) {
       await updateNotificationStatus(dbRecord.notificationId, {
         status: 'PENDING',
-        lastError: safeReason,
+        lastError: classified.message.slice(0, 300),
       }).catch(() => {});
       return res.status(202).json({
         success: true,
@@ -332,7 +393,7 @@ export default async function handler(req, res) {
     return res.status(502).json({
       success: false,
       deliveryStatus: 'failed',
-      message: safeReason,
+      message: classified.message,
     });
   }
 }

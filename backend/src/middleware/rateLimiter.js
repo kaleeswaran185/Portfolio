@@ -22,3 +22,14 @@ export const authLimiter = rateLimit({
     message: 'Too many login attempts. Please wait 15 minutes and try again.',
   },
 });
+
+export const diagnosticLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many diagnostic checks. Please wait a few minutes.',
+  },
+});

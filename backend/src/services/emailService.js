@@ -1,5 +1,10 @@
 import { getPrismaClient } from '../config/database.js';
-import { classifySmtpError, createMailTransport, isSmtpConfigured } from '../config/mailer.js';
+import {
+  classifySmtpError,
+  createMailTransport,
+  formatSmtpConfigError,
+  validateSmtpConfig,
+} from '../config/mailer.js';
 import { getEnvConfig } from '../config/env.js';
 import { escapeHtml } from '../utils/escapeHtml.js';
 import { logger } from '../utils/logger.js';
@@ -66,13 +71,18 @@ export async function sendContactNotification(contact, notification, options = {
   const smtpConfig = options.smtpConfig || env.smtp;
   const maxRetries = options.maxRetries ?? env.emailRetry.maxRetries;
   const baseDelayMs = options.baseDelayMs ?? env.emailRetry.intervalMs;
+  const validation = validateSmtpConfig(smtpConfig);
   const transport =
-    options.transport !== undefined ? options.transport : createMailTransport(smtpConfig);
+    options.transport !== undefined
+      ? options.transport
+      : validation.valid
+        ? createMailTransport(smtpConfig)
+        : null;
 
   const attempts = (notification.attempts || 0) + 1;
 
-  if (!transport || !isSmtpConfigured(smtpConfig)) {
-    const reason = 'SMTP credentials are not configured.';
+  if (!transport || !validation.valid) {
+    const reason = formatSmtpConfigError(validation);
     const finalStatus = attempts >= maxRetries ? 'FAILED' : 'PENDING';
     const nextRetryAt =
       finalStatus === 'PENDING' ? computeNextRetryDate(attempts, baseDelayMs) : null;
@@ -82,12 +92,24 @@ export async function sendContactNotification(contact, notification, options = {
       data: {
         attempts,
         status: finalStatus,
-        lastError: reason,
+        lastError: reason.slice(0, 300),
         nextRetryAt,
       },
     });
 
-    return { sent: false, status: finalStatus.toLowerCase(), error: reason };
+    logger.warn('Contact notification skipped due to incomplete SMTP configuration', {
+      contactId: contact.id,
+      notificationId: notification.id,
+      missingVariables: validation.missingVars,
+      invalidVariables: validation.invalidVars,
+    });
+
+    return {
+      sent: false,
+      status: finalStatus.toLowerCase(),
+      errorCategory: 'MISSING_CONFIG',
+      error: reason,
+    };
   }
 
   try {
@@ -115,7 +137,8 @@ export async function sendContactNotification(contact, notification, options = {
 
     return { sent: true, status: 'sent', messageId: info?.messageId || null };
   } catch (error) {
-    const safeError = classifySmtpError(error).slice(0, 300);
+    const classified = classifySmtpError(error);
+    const safeError = classified.message.slice(0, 300);
     const finalStatus = attempts >= maxRetries ? 'FAILED' : 'PENDING';
     const nextRetryAt =
       finalStatus === 'PENDING' ? computeNextRetryDate(attempts, baseDelayMs) : null;
@@ -137,10 +160,16 @@ export async function sendContactNotification(contact, notification, options = {
       maxRetries,
       status: finalStatus,
       code: error?.code || 'UNKNOWN',
+      errorCategory: classified.category,
       reason: safeError,
     });
 
-    return { sent: false, status: finalStatus.toLowerCase(), error: safeError };
+    return {
+      sent: false,
+      status: finalStatus.toLowerCase(),
+      errorCategory: classified.category,
+      error: safeError,
+    };
   }
 }
 

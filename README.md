@@ -36,16 +36,17 @@ npm run dev
 ## Production Deployment
 
 ### Option A — All-in-One on Vercel (Recommended for Immediate Contact Delivery)
-The root `api/contact.js` and `api/health.js` files deploy as Vercel Serverless Functions automatically.
+The root `api/contact.js`, `api/health.js`, and `api/health/email.js` files deploy as Vercel Serverless Functions automatically.
 1. In **Vercel → Project → Settings → Environment Variables**, add:
    - `SMTP_HOST=smtp.gmail.com`
-   - `SMTP_PORT=465`
-   - `SMTP_SECURE=true`
+   - `SMTP_PORT=587`
+   - `SMTP_SECURE=false`
    - `SMTP_USER=<your-gmail-address>`
    - `SMTP_PASS=<your-16-char-gmail-app-password>`
    - `CONTACT_SENDER_EMAIL=<your-gmail-address>`
-   - `CONTACT_RECEIVER_EMAIL=Kaleeswaran.m185@gmail.com`
+   - `CONTACT_RECEIVER_EMAIL=<your-gmail-address>`
    - *(Optional)* `DATABASE_URL=<postgres-connection-string>` to also persist submissions in PostgreSQL.
+   - *(Optional)* `DIAGNOSTIC_TOKEN=<random-secret>` to authorize `GET /api/health/email`.
 2. Redeploy on Vercel. Keep `VITE_API_BASE_URL` unset so the frontend calls `/api/contact` on the same domain.
 
 ### Option B — Separate Render Backend (`backend/`) + Vercel Frontend

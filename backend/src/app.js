@@ -36,7 +36,7 @@ export function createApp({ mailTransport, disableRateLimit = false } = {}) {
   app.use(express.json({ limit: '16kb' }));
   app.use(cookieParser());
 
-  app.use('/api/health', createHealthRouter());
+  app.use('/api/health', createHealthRouter({ mailTransport, disableRateLimit }));
   app.use('/api/auth', createAuthRouter({ disableRateLimit }));
   app.use('/api/contact', createContactRouter({ mailTransport, disableRateLimit }));
 

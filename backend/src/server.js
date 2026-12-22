@@ -1,5 +1,5 @@
-import { createApp } from './app.js';
 import { getEnvConfig } from './config/env.js';
+import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createMailTransport, verifyMailTransport } from './config/mailer.js';
 import { ensureInitialAdmin } from './services/adminService.js';
@@ -13,7 +13,7 @@ async function startServer() {
   await ensureInitialAdmin(env.auth);
 
   const mailTransport = createMailTransport(env.smtp);
-  await verifyMailTransport(mailTransport);
+  await verifyMailTransport(mailTransport, env.smtp);
 
   const app = createApp({ mailTransport });
   const server = app.listen(env.port, () => {

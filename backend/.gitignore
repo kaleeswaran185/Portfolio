@@ -1,0 +1,12 @@
+# Dependencies
+node_modules
+
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+logs
+*.log
+.DS_Store
