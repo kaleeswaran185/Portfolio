@@ -2,10 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import request from 'supertest';
-import { setPrismaClientForTesting } from '../src/config/database.js';
+import {
+  classifyDatabaseError,
+  connectDatabase,
+  setPrismaClientForTesting,
+} from '../src/config/database.js';
 import {
   createMailTransport,
   formatSmtpConfigError,
+  normalizeSmtpPassword,
   validateSmtpConfig,
   verifyMailTransport,
 } from '../src/config/mailer.js';
@@ -207,7 +212,7 @@ test.beforeEach(() => {
   mockPrisma._reset();
 });
 
-test('SMTP config validation identifies missing or invalid variables without exposing secrets', () => {
+test('SMTP config validation identifies missing, invalid, or placeholder variables and normalizes Gmail App Passwords', () => {
   const incomplete = validateSmtpConfig({
     host: 'smtp.gmail.com',
     rawPort: '587',
@@ -225,13 +230,36 @@ test('SMTP config validation identifies missing or invalid variables without exp
   assert.match(msg, /SMTP_PASS/);
   assert.match(msg, /CONTACT_SENDER_EMAIL/);
 
+  const placeholders = validateSmtpConfig({
+    host: 'smtp.gmail.com',
+    rawPort: '587',
+    port: 587,
+    secure: false,
+    user: 'your-gmail-address@gmail.com',
+    pass: 'your-google-app-password',
+    senderEmail: 'your-gmail-address@gmail.com',
+    receiverEmail: 'your-gmail-address@gmail.com',
+  });
+  assert.equal(placeholders.valid, false);
+  assert.deepEqual(placeholders.invalidVars, [
+    'SMTP_USER',
+    'SMTP_PASS',
+    'CONTACT_SENDER_EMAIL',
+    'CONTACT_RECEIVER_EMAIL',
+  ]);
+
+  assert.equal(
+    normalizeSmtpPassword('smtp.gmail.com', 'abcd efgh ijkl mnop'),
+    'abcdefghijklmnop'
+  );
+
   const valid = validateSmtpConfig({
     host: 'smtp.gmail.com',
     rawPort: '587',
     port: 587,
     secure: false,
     user: 'user@gmail.com',
-    pass: 'abcdefghijklmnop',
+    pass: 'abcd efgh ijkl mnop',
     senderEmail: 'user@gmail.com',
     receiverEmail: 'receiver@gmail.com',
   });
@@ -244,7 +272,7 @@ test('SMTP config validation identifies missing or invalid variables without exp
     port: 587,
     secure: false,
     user: 'user@gmail.com',
-    pass: 'abcdefghijklmnop',
+    pass: 'abcd efgh ijkl mnop',
     senderEmail: 'user@gmail.com',
     receiverEmail: 'receiver@gmail.com',
   });
@@ -252,6 +280,30 @@ test('SMTP config validation identifies missing or invalid variables without exp
   assert.equal(transport.options.port, 587);
   assert.equal(transport.options.secure, false);
   assert.equal(transport.options.requireTLS, true);
+  assert.equal(transport.options.auth.pass, 'abcdefghijklmnop');
+});
+
+test('Database error classifier distinguishes P1000 auth failure, P1003 missing DB, P1001 unreachable, and placeholder password', async () => {
+  assert.equal(
+    classifyDatabaseError({ code: 'P1000', message: 'password authentication failed' }).category,
+    'DB_AUTH_FAILED'
+  );
+  assert.equal(
+    classifyDatabaseError({ code: 'P1003', message: 'database does not exist' }).category,
+    'DB_NOT_FOUND'
+  );
+  assert.equal(
+    classifyDatabaseError({ code: 'P1001', message: "Can't reach database server" }).category,
+    'DB_UNREACHABLE'
+  );
+
+  await assert.rejects(
+    () =>
+      connectDatabase(
+        'postgresql://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/kaleeswaran_portfolio?schema=public'
+      ),
+    /YOUR_POSTGRES_PASSWORD/
+  );
 });
 
 test('GET /api/health and protected GET /api/health/email report verification and block unauthenticated access', async () => {

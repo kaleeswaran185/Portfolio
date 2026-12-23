@@ -11,6 +11,12 @@ const REQUIRED_SMTP_VARS = [
   { key: 'receiverEmail', envName: 'CONTACT_RECEIVER_EMAIL' },
 ];
 
+const PLACEHOLDER_SMTP_VALUES = new Set([
+  'your-gmail-address@gmail.com',
+  'your-google-app-password',
+  'your-16-char-gmail-app-password',
+]);
+
 let lastVerificationState = {
   configured: false,
   verified: false,
@@ -20,6 +26,24 @@ let lastVerificationState = {
   error: 'SMTP has not been verified yet.',
   lastVerifiedAt: null,
 };
+
+function isPlaceholderValue(value) {
+  if (typeof value !== 'string') return false;
+  return PLACEHOLDER_SMTP_VALUES.has(value.trim().toLowerCase());
+}
+
+export function normalizeSmtpPassword(host, pass) {
+  if (typeof pass !== 'string') return '';
+  const trimmed = pass.trim();
+  // Google displays 16-character App Passwords grouped with spaces (xxxx xxxx xxxx xxxx)
+  if (typeof host === 'string' && host.toLowerCase().includes('gmail.com')) {
+    const compact = trimmed.replace(/\s+/g, '');
+    if (compact.length === 16 && /^[a-zA-Z0-9]+$/.test(compact)) {
+      return compact;
+    }
+  }
+  return trimmed;
+}
 
 export function validateSmtpConfig(smtpConfig = getEnvConfig().smtp) {
   const missingVars = [];
@@ -40,6 +64,8 @@ export function validateSmtpConfig(smtpConfig = getEnvConfig().smtp) {
     const value = smtpConfig[key];
     if (typeof value !== 'string' || value.trim().length === 0) {
       missingVars.push(envName);
+    } else if (isPlaceholderValue(value)) {
+      invalidVars.push(envName);
     }
   }
 
@@ -60,7 +86,7 @@ export function formatSmtpConfigError(validation) {
     parts.push(`Missing required SMTP environment variable(s): ${validation.missingVars.join(', ')}`);
   }
   if (validation.invalidVars.length > 0) {
-    parts.push(`Invalid SMTP environment variable(s): ${validation.invalidVars.join(', ')}`);
+    parts.push(`Placeholder or invalid SMTP environment variable(s): ${validation.invalidVars.join(', ')}`);
   }
   return parts.join('. ') || 'SMTP configuration is incomplete.';
 }
@@ -71,6 +97,8 @@ export function createMailTransport(smtpConfig = getEnvConfig().smtp) {
     return null;
   }
 
+  const normalizedPass = normalizeSmtpPassword(smtpConfig.host, smtpConfig.pass);
+
   return nodemailer.createTransport({
     host: smtpConfig.host,
     port: smtpConfig.port,
@@ -78,7 +106,7 @@ export function createMailTransport(smtpConfig = getEnvConfig().smtp) {
     requireTLS: !smtpConfig.secure,
     auth: {
       user: smtpConfig.user,
-      pass: smtpConfig.pass,
+      pass: normalizedPass,
     },
     connectionTimeout: 10000,
     greetingTimeout: 10000,

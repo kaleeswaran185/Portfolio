@@ -3,9 +3,17 @@ import { getEnvConfig } from '../config/env.js';
 
 export const AUTH_COOKIE_NAME = 'portfolio_admin_token';
 
+export function isValidJwtSecret(secret) {
+  return (
+    typeof secret === 'string' &&
+    secret.trim().length >= 16 &&
+    secret.trim() !== 'replace-with-a-long-random-64-char-secret'
+  );
+}
+
 export function requireAdminAuth(req, res, next) {
   const { auth } = getEnvConfig();
-  if (!auth.jwtSecret) {
+  if (!isValidJwtSecret(auth.jwtSecret)) {
     return res.status(503).json({
       success: false,
       message: 'Authentication service is not configured.',

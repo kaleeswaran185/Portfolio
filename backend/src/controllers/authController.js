@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getPrismaClient } from '../config/database.js';
 import { getEnvConfig } from '../config/env.js';
-import { AUTH_COOKIE_NAME } from '../middleware/auth.js';
+import { AUTH_COOKIE_NAME, isValidJwtSecret } from '../middleware/auth.js';
 
 function getCookieOptions(isProd) {
   return {
@@ -17,7 +17,7 @@ function getCookieOptions(isProd) {
 export async function loginAdmin(req, res, next) {
   try {
     const { auth, isProd } = getEnvConfig();
-    if (!auth.jwtSecret) {
+    if (!isValidJwtSecret(auth.jwtSecret)) {
       return res.status(503).json({
         success: false,
         message: 'Authentication service is not configured.',

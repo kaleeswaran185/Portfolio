@@ -2,10 +2,16 @@ import bcrypt from 'bcryptjs';
 import { getPrismaClient } from '../config/database.js';
 import { logger } from '../utils/logger.js';
 
+const PLACEHOLDER_PASSWORDS = new Set(['replace-with-a-strong-admin-password']);
+
+export function isPlaceholderAdminPassword(password) {
+  return typeof password === 'string' && PLACEHOLDER_PASSWORDS.has(password.trim());
+}
+
 export async function ensureInitialAdmin({ adminEmail, adminPassword }) {
-  if (!adminEmail || !adminPassword) {
+  if (!adminEmail || !adminPassword || isPlaceholderAdminPassword(adminPassword)) {
     logger.warn(
-      'Initial admin credentials are not configured; admin login is disabled until ADMIN_EMAIL and ADMIN_PASSWORD are set.'
+      'Initial admin credentials are missing or still use template placeholders; admin login is disabled until ADMIN_EMAIL and ADMIN_PASSWORD are configured.'
     );
     return null;
   }

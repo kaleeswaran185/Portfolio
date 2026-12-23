@@ -45,6 +45,9 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  logger.error('Failed to start portfolio backend', { error: err?.message });
+  logger.error('Failed to start portfolio backend', {
+    code: err?.code || err?.category || 'STARTUP_ERROR',
+    error: err?.message || 'Unknown startup error',
+  });
   process.exit(1);
 });
