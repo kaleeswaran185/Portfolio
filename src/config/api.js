@@ -35,7 +35,7 @@ export async function apiRequest(path, { method = 'GET', body, timeoutMs = 15000
     if (!response.ok) {
       const fallbackMessage =
         response.status === 404
-          ? 'Contact API endpoint not found (404). Please configure the backend or Vercel SMTP environment variables.'
+          ? 'Contact API endpoint not found (404). Please verify the backend URL (VITE_API_BASE_URL) is configured.'
           : `Request failed (HTTP ${response.status}). Please try again.`;
       throw new ApiError(data?.message || fallbackMessage, {
         status: response.status,
