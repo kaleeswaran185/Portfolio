@@ -1,4 +1,4 @@
-import { getPrismaClient } from '../config/database.js';
+import { getDatabaseStatus, getPrismaClient } from '../config/database.js';
 import {
   classifySmtpError,
   createMailTransport,
@@ -19,7 +19,10 @@ export function buildContactEmailPayload(contact, smtpConfig) {
   return {
     from: `"Portfolio Contact" <${smtpConfig.senderEmail}>`,
     to: smtpConfig.receiverEmail,
-    replyTo: `${contact.name.replace(/[\r\n"]/g, ' ').trim()} <${contact.email}>`,
+    replyTo: {
+      name: contact.name.replace(/[\r\n"<>]/g, ' ').trim() || 'Portfolio Visitor',
+      address: contact.email,
+    },
     subject: `[Portfolio] ${contact.subject || 'New inquiry'} — from ${contact.name}`,
     text: [
       'New portfolio contact message received:',
@@ -174,6 +177,9 @@ export async function sendContactNotification(contact, notification, options = {
 }
 
 export async function processPendingEmailRetries(options = {}) {
+  if (getDatabaseStatus() !== 'connected') {
+    return [];
+  }
   const prisma = getPrismaClient();
   const env = getEnvConfig();
   const maxRetries = options.maxRetries ?? env.emailRetry.maxRetries;

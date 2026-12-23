@@ -436,7 +436,8 @@ test('POST /api/contact saves message, escapes HTML, sets replyTo, and confirms 
   const email = sentPayloads[0];
   assert.match(email.from, /sender@gmail\.com/);
   assert.equal(email.to, 'receiver@gmail.com');
-  assert.match(email.replyTo, /john@example\.com/);
+  assert.equal(email.replyTo.address, 'john@example.com');
+  assert.ok(!email.replyTo.name.includes('<') && !email.replyTo.name.includes('>'));
   assert.ok(!email.html.includes('<script>'));
   assert.ok(email.html.includes('&lt;script&gt;'));
 

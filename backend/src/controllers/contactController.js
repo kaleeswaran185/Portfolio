@@ -12,17 +12,25 @@ function computeMessageHash(email, subject, message) {
     .digest('hex');
 }
 
+const DB_UNAVAILABLE_RESPONSE = {
+  success: false,
+  deliveryStatus: 'failed',
+  message: 'Database service is temporarily unavailable. Please try again shortly.',
+};
+
+function ensureDbConnected(res) {
+  if (getDatabaseStatus() !== 'connected') {
+    res.status(503).json(DB_UNAVAILABLE_RESPONSE);
+    return false;
+  }
+  return true;
+}
+
 export function createContactController({ mailTransport } = {}) {
   return {
     async submitContact(req, res, next) {
       try {
-        if (getDatabaseStatus() !== 'connected') {
-          return res.status(503).json({
-            success: false,
-            deliveryStatus: 'failed',
-            message: 'Database service is temporarily unavailable. Please try again shortly.',
-          });
-        }
+        if (!ensureDbConnected(res)) return undefined;
 
         const prisma = getPrismaClient();
         const name = req.body.name.trim();
@@ -109,6 +117,7 @@ export function createContactController({ mailTransport } = {}) {
 
     async listContacts(req, res, next) {
       try {
+        if (!ensureDbConnected(res)) return undefined;
         const prisma = getPrismaClient();
         const page = Number(req.query.page || 1);
         const limit = Number(req.query.limit || 20);
@@ -163,6 +172,7 @@ export function createContactController({ mailTransport } = {}) {
 
     async getContactById(req, res, next) {
       try {
+        if (!ensureDbConnected(res)) return undefined;
         const prisma = getPrismaClient();
         const item = await prisma.contact.findUnique({
           where: { id: req.params.id },
@@ -208,6 +218,7 @@ export function createContactController({ mailTransport } = {}) {
 
     async updateContactStatus(req, res, next) {
       try {
+        if (!ensureDbConnected(res)) return undefined;
         const prisma = getPrismaClient();
         const updated = await prisma.contact.update({
           where: { id: req.params.id },
@@ -242,6 +253,7 @@ export function createContactController({ mailTransport } = {}) {
 
     async deleteContact(req, res, next) {
       try {
+        if (!ensureDbConnected(res)) return undefined;
         const prisma = getPrismaClient();
         await prisma.contact.delete({
           where: { id: req.params.id },

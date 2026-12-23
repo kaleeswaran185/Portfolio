@@ -46,7 +46,7 @@ export function getEnvConfig() {
     port: parsePositiveInt(process.env.PORT, 5000),
     corsOrigins: corsOriginsRaw
       .split(',')
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter(Boolean),
     databaseUrl: (process.env.DATABASE_URL || '').trim(),
     smtp: {
