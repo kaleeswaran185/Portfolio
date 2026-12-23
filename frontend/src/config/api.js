@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, timeoutMs = 15000 } = {}) {
+export async function apiRequest(path, { method = 'GET', body, timeoutMs = 45000 } = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
