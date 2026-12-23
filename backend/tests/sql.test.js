@@ -8,21 +8,26 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendDir = path.resolve(__dirname, '..');
 
-test('Prisma schema, initial migration SQL, and standalone schema.sql stay in sync', () => {
+test('Prisma schema, initial SQLite migration SQL, and standalone schema.sql stay in sync', () => {
   const schema = fs.readFileSync(path.join(backendDir, 'prisma/schema.prisma'), 'utf8');
+  const migrationLock = fs.readFileSync(
+    path.join(backendDir, 'prisma/migrations/migration_lock.toml'),
+    'utf8'
+  );
   const migrationSql = fs.readFileSync(
-    path.join(backendDir, 'prisma/migrations/20261222000000_init/migration.sql'),
+    path.join(backendDir, 'prisma/migrations/20261223161912_init/migration.sql'),
     'utf8'
   );
   const standaloneSql = fs.readFileSync(path.join(backendDir, 'sql/schema.sql'), 'utf8');
+
+  assert.match(schema, /provider\s*=\s*"sqlite"/);
+  assert.match(migrationLock, /provider\s*=\s*"sqlite"/);
 
   for (const model of ['model Admin', 'model Contact', 'model EmailNotification']) {
     assert.ok(schema.includes(model), `Prisma schema missing ${model}`);
   }
 
   const expectedTablesAndIndexes = [
-    'ContactStatus',
-    'EmailNotificationStatus',
     '"admins"',
     '"contacts"',
     '"email_notifications"',

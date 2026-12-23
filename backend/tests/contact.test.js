@@ -283,13 +283,9 @@ test('SMTP config validation identifies missing, invalid, or placeholder variabl
   assert.equal(transport.options.auth.pass, 'abcdefghijklmnop');
 });
 
-test('Database error classifier distinguishes P1000 auth failure, P1003 missing DB, P1001 unreachable, and placeholder password', async () => {
+test('Database error classifier distinguishes missing DB file, unreachable DB, and missing DATABASE_URL', async () => {
   assert.equal(
-    classifyDatabaseError({ code: 'P1000', message: 'password authentication failed' }).category,
-    'DB_AUTH_FAILED'
-  );
-  assert.equal(
-    classifyDatabaseError({ code: 'P1003', message: 'database does not exist' }).category,
+    classifyDatabaseError({ code: 'P1003', message: 'unable to open database file' }).category,
     'DB_NOT_FOUND'
   );
   assert.equal(
@@ -297,13 +293,7 @@ test('Database error classifier distinguishes P1000 auth failure, P1003 missing 
     'DB_UNREACHABLE'
   );
 
-  await assert.rejects(
-    () =>
-      connectDatabase(
-        'postgresql://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/kaleeswaran_portfolio?schema=public'
-      ),
-    /YOUR_POSTGRES_PASSWORD/
-  );
+  await assert.rejects(() => connectDatabase(''), /DATABASE_URL is not configured/);
 });
 
 test('GET /api/health and protected GET /api/health/email report verification and block unauthenticated access', async () => {

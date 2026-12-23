@@ -3,26 +3,13 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
-}
-
-enum ContactStatus {
-  NEW
-  READ
-  REPLIED
-  ARCHIVED
-}
-
-enum EmailNotificationStatus {
-  PENDING
-  SENT
-  FAILED
 }
 
 model Admin {
   id           String   @id @default(uuid())
-  email        String   @unique @db.VarChar(160)
+  email        String   @unique
   passwordHash String   @map("password_hash")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -32,14 +19,14 @@ model Admin {
 
 model Contact {
   id            String              @id @default(uuid())
-  name          String              @db.VarChar(100)
-  email         String              @db.VarChar(160)
-  subject       String              @default("Portfolio Inquiry") @db.VarChar(150)
-  message       String              @db.Text
-  messageHash   String              @map("message_hash") @db.VarChar(64)
-  status        ContactStatus       @default(NEW)
-  ipAddress     String?             @map("ip_address") @db.VarChar(64)
-  userAgent     String?             @map("user_agent") @db.VarChar(300)
+  name          String
+  email         String
+  subject       String              @default("Portfolio Inquiry")
+  message       String
+  messageHash   String              @map("message_hash")
+  status        String              @default("NEW")
+  ipAddress     String?             @map("ip_address")
+  userAgent     String?             @map("user_agent")
   notifications EmailNotification[]
   createdAt     DateTime            @default(now()) @map("created_at")
   updatedAt     DateTime            @updatedAt @map("updated_at")
@@ -52,17 +39,17 @@ model Contact {
 }
 
 model EmailNotification {
-  id          String                  @id @default(uuid())
-  contactId   String                  @map("contact_id")
-  contact     Contact                 @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  status      EmailNotificationStatus @default(PENDING)
-  attempts    Int                     @default(0)
-  lastError   String?                 @map("last_error") @db.VarChar(300)
-  sentAt      DateTime?               @map("sent_at")
-  nextRetryAt DateTime?               @map("next_retry_at")
-  messageId   String?                 @map("message_id") @db.VarChar(255)
-  createdAt   DateTime                @default(now()) @map("created_at")
-  updatedAt   DateTime                @updatedAt @map("updated_at")
+  id          String    @id @default(uuid())
+  contactId   String    @map("contact_id")
+  contact     Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status      String    @default("PENDING")
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  sentAt      DateTime? @map("sent_at")
+  nextRetryAt DateTime? @map("next_retry_at")
+  messageId   String?   @map("message_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@index([contactId])
   @@index([status, nextRetryAt])

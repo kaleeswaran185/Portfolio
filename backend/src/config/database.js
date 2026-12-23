@@ -4,33 +4,20 @@ import { logger } from '../utils/logger.js';
 let prismaClient = null;
 let databaseConnected = false;
 
-const DB_PLACEHOLDER_PATTERNS = [/YOUR_POSTGRES_PASSWORD/i, /YOUR_PASSWORD/i];
-
-export function isPlaceholderDatabaseUrl(databaseUrl) {
-  if (!databaseUrl || typeof databaseUrl !== 'string') return false;
-  return DB_PLACEHOLDER_PATTERNS.some((pattern) => pattern.test(databaseUrl));
-}
-
 export function classifyDatabaseError(error) {
   const code = error?.code || '';
   const msg = String(error?.message || '');
 
-  if (code === 'P1000' || /password authentication failed/i.test(msg)) {
-    return {
-      category: 'DB_AUTH_FAILED',
-      message: 'PostgreSQL authentication failed (P1000). Check username and password in DATABASE_URL.',
-    };
-  }
-  if (code === 'P1003' || /database .* does not exist/i.test(msg)) {
+  if (code === 'P1003' || /unable to open database file|SQLITE_CANTOPEN/i.test(msg)) {
     return {
       category: 'DB_NOT_FOUND',
-      message: 'Target PostgreSQL database does not exist (P1003). Create kaleeswaran_portfolio before migrating.',
+      message: 'SQLite database file could not be opened. Run prisma migrate deploy to initialize it.',
     };
   }
-  if (code === 'P1001' || code === 'P1002' || /can't reach database server|ECONNREFUSED|ETIMEDOUT/i.test(msg)) {
+  if (code === 'P1001' || code === 'P1002') {
     return {
       category: 'DB_UNREACHABLE',
-      message: 'Cannot reach PostgreSQL server (P1001). Verify postgresql-x64-17 is running on the configured host/port.',
+      message: 'Database connection failed.',
     };
   }
   return {
@@ -58,10 +45,6 @@ export async function connectDatabase(databaseUrl = process.env.DATABASE_URL) {
     databaseConnected = false;
     throw new Error('DATABASE_URL is not configured in backend/.env.');
   }
-  if (isPlaceholderDatabaseUrl(databaseUrl)) {
-    databaseConnected = false;
-    throw new Error('DATABASE_URL in backend/.env still contains the placeholder YOUR_POSTGRES_PASSWORD.');
-  }
 
   try {
     const prisma = getPrismaClient();
@@ -69,7 +52,7 @@ export async function connectDatabase(databaseUrl = process.env.DATABASE_URL) {
     await prisma.$queryRaw`SELECT 1`;
     databaseConnected = true;
 
-    logger.info('Connected to PostgreSQL via Prisma');
+    logger.info('Connected to SQLite via Prisma');
     return prisma;
   } catch (error) {
     databaseConnected = false;
@@ -106,6 +89,6 @@ export async function disconnectDatabase() {
   if (prismaClient) {
     await prismaClient.$disconnect();
     prismaClient = null;
-    logger.info('Disconnected from PostgreSQL');
+    logger.info('Disconnected from SQLite');
   }
 }

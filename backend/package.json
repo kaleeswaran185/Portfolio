@@ -2,7 +2,7 @@
   "name": "portfolio-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "Production backend API for Kaleeswaran M portfolio (Express, PostgreSQL, Prisma ORM, Nodemailer, JWT Admin Auth)",
+  "description": "Production backend API for Kaleeswaran M portfolio (Express, SQLite, Prisma ORM, Nodemailer, JWT Admin Auth)",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

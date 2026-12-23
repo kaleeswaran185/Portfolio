@@ -12,6 +12,12 @@ node_modules
 dist
 dist-ssr
 
+# SQLite database files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Environment files
 .env
 .env.*
